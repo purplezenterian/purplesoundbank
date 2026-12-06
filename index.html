@@ -229,9 +229,10 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
 .chan.empty .lbl { color: var(--faint); }
 .fader { position: relative; flex: 1; width: 100%; min-height: 80px; touch-action: none; cursor: pointer; }
 .fscale { position: absolute; inset: 0; pointer-events: none; }
-.ftick { position: absolute; right: 0; width: 5px; height: 1px; background: #6d5aa3; }
-.ftick.z { width: 8px; background: var(--text); }
-.fnum { position: absolute; right: 9px; transform: translateY(50%); font: 500 8px/1 var(--font-display, system-ui); color: #7a68b0; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.ftick { position: absolute; left: calc(50% + 20px); width: 4px; height: 1px; background: #4a3d70; }
+.ftick.mj { width: 7px; background: #8b79c4; }
+.ftick.z { width: 7px; background: var(--text); }
+.fnum { position: absolute; left: calc(50% + 30px); transform: translateY(50%); font: 500 8px/1 var(--font-display, system-ui); color: #8b79c4; font-variant-numeric: tabular-nums; }
 .fnum.z { color: var(--text); }
 .fader.noscale .fscale { display: none; }
 .ftrack { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 6px; transform: translateX(-50%); border-radius: 3px; background: #000; border: 1px solid #2a2142; box-sizing: border-box; }
@@ -1687,15 +1688,16 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     const fill = el.querySelector('.ffill'), thumb = el.querySelector('.fthumb');
     // Mixer scale like Logic's: little lines with dB numbers (0 dB = 1.0).
     const sc = document.createElement('div'); sc.className = 'fscale';
-    for (const db of [3, 0, -3, -6, -12, -20, -30]) {
+    for (const db of [0, -3, -6, -9, -12, -18, -24]) {
       const val = Math.pow(10, db / 20);
       if (val > o.max + 1e-9 || o.min >= val) continue;
       const bot = 'calc((100% - ' + THUMB + 'px) * ' + ((val - o.min) / (o.max - o.min)) + ' + ' + (THUMB / 2) + 'px)';
-      const tk = document.createElement('div'); tk.className = 'ftick' + (db === 0 ? ' z' : ''); tk.style.bottom = bot;
+      const major = db === 0 || db === -6 || db === -12 || db === -24;
+      const tk = document.createElement('div'); tk.className = 'ftick' + (db === 0 ? ' z' : major ? ' mj' : ''); tk.style.bottom = bot;
       sc.appendChild(tk);
-      if (db === 3 || db === 0 || db === -6 || db === -12) {
+      if (major) {
         const nm = document.createElement('div'); nm.className = 'fnum' + (db === 0 ? ' z' : ''); nm.style.bottom = bot;
-        nm.textContent = db > 0 ? '+' + db : db === 0 ? '0' : String(db).replace('-', '\u2212');
+        nm.textContent = db === 0 ? '0' : String(Math.abs(db));
         sc.appendChild(nm);
       }
     }
