@@ -1687,22 +1687,38 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
       fill.style.height = 'calc((100% - ' + THUMB + 'px) * ' + f + ')';
       el.setAttribute('aria-valuenow', v.toFixed(2));
     }
+    // Where the thumb's centre sits, in screen pixels, for the current value.
+    function thumbCentreY() {
+      const r = el.getBoundingClientRect();
+      const f = (v - o.min) / (o.max - o.min);
+      return r.bottom - THUMB / 2 - (r.height - THUMB) * f;
+    }
+    let grabOff = 0;   // grabbing the thumb off-centre keeps that offset, so the fader never jumps under the finger
     function fromPointer(e) {
       const r = el.getBoundingClientRect();
-      const f = 1 - (e.clientY - r.top - THUMB / 2) / (r.height - THUMB);
-      set(o.min + Math.min(1, Math.max(0, f)) * (o.max - o.min));
-      o.onInput(v);
+      const f = 1 - (e.clientY - grabOff - r.top - THUMB / 2) / (r.height - THUMB);
+      const n = o.min + Math.min(1, Math.max(0, f)) * (o.max - o.min);
+      if (n !== v) { set(n); o.onInput(v); }
     }
-    let drag = false;
-    let lastDown = 0;
+    let drag = false, moved = false, downY = 0;
+    let lastTap = 0;
     el.addEventListener('pointerdown', e => {
       const now = performance.now();
-      if (o.def !== undefined && now - lastDown < 350) { lastDown = 0; drag = false; set(o.def); o.onInput(v); if (o.onGrab) o.onGrab(); e.preventDefault(); return; }
-      lastDown = now;
-      drag = true; el.setPointerCapture(e.pointerId); if (o.onGrab) o.onGrab(); fromPointer(e); e.preventDefault();
+      // Double tap resets to default, but only for two clean taps (no dragging in between).
+      if (o.def !== undefined && now - lastTap < 350) { lastTap = 0; drag = false; set(o.def); o.onInput(v); if (o.onGrab) o.onGrab(); e.preventDefault(); return; }
+      drag = true; moved = false; downY = e.clientY;
+      el.setPointerCapture(e.pointerId); if (o.onGrab) o.onGrab();
+      const c = thumbCentreY();
+      if (Math.abs(e.clientY - c) <= THUMB / 2 + 4) grabOff = e.clientY - c;   // on the thumb: hold it where it is
+      else { grabOff = 0; fromPointer(e); }                                    // on the track: go to that spot
+      e.preventDefault();
     });
-    el.addEventListener('pointermove', e => { if (drag) fromPointer(e); });
-    const end = () => { drag = false; };
+    el.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!moved && Math.abs(e.clientY - downY) > 3) moved = true;
+      fromPointer(e);
+    });
+    const end = () => { if (drag && !moved) lastTap = performance.now(); drag = false; };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('keydown', e => {
@@ -1776,7 +1792,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
   bankEl.appendChild(mcol);
   applyBankOrder();
   const masterFader = makeFader(mfe, { label: 'Master volume', min: 0, max: 1, value: master.gain.value, def: master.gain.value,
-    onInput: n => { master.gain.value = n; store.set('master', n); } });
+    onInput: n => { master.gain.setTargetAtTime(n, ctx.currentTime, 0.015); store.set('master', n); } });
 
   function refreshFaders() {
     for (const c of channels) {
