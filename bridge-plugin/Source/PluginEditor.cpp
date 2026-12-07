@@ -4,17 +4,19 @@ PSBBridgeEditor::PSBBridgeEditor (PSBBridgeProcessor& p) : AudioProcessorEditor 
 {
 #if PSB_EMBED
     // The real Purple SoundBank lives in this window. Members sign in here and play exactly as on the website.
-    setResizable (true, true);
-    setResizeLimits (354, 282, 3000, 2400);
-    getConstrainer()->setFixedAspectRatio (1180.0 / 940.0);   // drag any corner and the whole instrument scales with it, like other plugins
-    setSize (885, 705);   // opens at 75% of the full 1180 x 940 design so it does not cover the screen
+    setResizable (true, false);   // our own corner grip below: the web view covers the whole window, so the built-in one would be hidden under it
+    setResizeLimits (354, 296, 3000, 2400);
+    getConstrainer()->setFixedAspectRatio (1180.0 / 958.0);   // drag any corner and the whole instrument scales with it, like other plugins
+    setSize (885, 718);   // opens at 75% of the full design so it does not cover the screen
+    corner = std::make_unique<juce::ResizableCornerComponent> (this, getConstrainer());
+    addAndMakeVisible (*corner);
     setWantsKeyboardFocus (true);
     web = std::make_unique<juce::WebBrowserComponent> (juce::WebBrowserComponent::Options{}
             .withNativeIntegrationEnabled()
             .withKeepPageLoadedWhenBrowserIsHidden()
             .withEventListener ("psb", [this] (const juce::var& v) { onPage (v); }));
     addAndMakeVisible (*web);
-    web->setBounds (getLocalBounds());
+    resized();
     proc.setPageSink ([safe = juce::Component::SafePointer<PSBBridgeEditor> (this)] (const juce::String& s)
                       { juce::MessageManager::callAsync ([safe, s] { if (safe != nullptr) safe->emit (s); }); });
     web->goToURL ("https://purplezenterian.github.io/purplesoundbank/site/?plugin=1#/play");
@@ -35,7 +37,8 @@ PSBBridgeEditor::~PSBBridgeEditor()
 void PSBBridgeEditor::resized()
 {
 #if PSB_EMBED
-    if (web) web->setBounds (getLocalBounds());
+    if (web) web->setBounds (getLocalBounds().withTrimmedBottom (16));   // the bottom strip holds the corner grip
+    if (corner) corner->setBounds (getWidth() - 16, getHeight() - 16, 16, 16);
     sendScale();
 #endif
 }

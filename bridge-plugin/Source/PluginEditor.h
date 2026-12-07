@@ -26,6 +26,7 @@ private:
 #else
     void timerCallback() override { repaint(); }
 #endif
+    std::unique_ptr<juce::ResizableCornerComponent> corner;
     PSBBridgeProcessor& proc;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PSBBridgeEditor)
 };
