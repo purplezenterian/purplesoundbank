@@ -5,7 +5,7 @@ PSBBridgeEditor::PSBBridgeEditor (PSBBridgeProcessor& p) : AudioProcessorEditor 
 #if PSB_EMBED
     // The real Purple SoundBank lives in this window. Members sign in here and play exactly as on the website.
     setResizable (true, true);
-    setResizeLimits (640, 420, 3000, 2000);
+    setResizeLimits (480, 300, 3000, 2000);
     setSize (1180, 760);
     setWantsKeyboardFocus (true);
     web = std::make_unique<juce::WebBrowserComponent> (juce::WebBrowserComponent::Options{}
@@ -67,7 +67,13 @@ void PSBBridgeEditor::onPage (const juce::var& v)
     {
         const auto k = o->getProperty ("k").toString();
         const auto d = o->getProperty ("d").toString();
-        if (k == "t") proc.pageText (d);
+        if (k == "zoom")
+        {
+            // The page asks for a size: 100% is the normal 1180 x 760 window, 50% is half of that, and so on.
+            const double z = juce::jlimit (30.0, 200.0, d.getDoubleValue()) / 100.0;
+            setSize (juce::roundToInt (1180.0 * z), juce::roundToInt (760.0 * z));
+        }
+        else if (k == "t") proc.pageText (d);
         else if (k == "snd") proc.nativeSound (o->getProperty ("id").toString(), (int) o->getProperty ("key"), d);
         else if (k == "sndEnd") proc.nativeSoundEnd (o->getProperty ("id").toString(), (int) o->getProperty ("n"));
         else if (k == "b")
