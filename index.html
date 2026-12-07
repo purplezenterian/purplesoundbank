@@ -1727,7 +1727,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     el.addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Arrow keys move the fader you pressed: Up/Down (or Right/Left) a step, Shift for a fine step, Page Up/Down for a big one.
-      const step = (o.max - o.min) / (e.shiftKey ? 150 : 30);
+      const step = (o.max - o.min) / (e.shiftKey ? 200 : 42);
       let d = 0;
       if (e.key === 'ArrowUp' || e.key === 'ArrowRight') d = step;
       else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') d = -step;
@@ -1890,7 +1890,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     el.addEventListener('keydown', e => {
       if (!armed || !selSet.has(c.id) || selSet.size < 2) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const step = 1.5 / (e.shiftKey ? 150 : 30);
+      const step = 1.5 / (e.shiftKey ? 200 : 42);
       let d = 0;
       if (e.key === 'ArrowUp' || e.key === 'ArrowRight') d = step;
       else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') d = -step;
