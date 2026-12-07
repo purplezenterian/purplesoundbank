@@ -231,6 +231,8 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
 .ftrack { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 6px; transform: translateX(-50%); border-radius: 3px; background: #000; border: 1px solid #2a2142; box-sizing: border-box; }
 .ffill { position: absolute; left: 50%; bottom: 9px; width: 4px; transform: translateX(-50%); border-radius: 2px; background: var(--glow); box-shadow: 0 0 8px rgba(var(--glow-rgb), .9); }
 .fthumb { position: absolute; left: 50%; width: 30px; height: 18px; transform: translateX(-50%); border-radius: 5px; background: linear-gradient(180deg, #3a3057, #1b1530); border: 1px solid #4a3d70; box-sizing: border-box; }
+.fader:focus { outline: none; }
+.fader:focus .fthumb { border-color: var(--glow); box-shadow: 0 0 8px rgba(var(--glow-rgb), .55); }
 .fthumb::after { content: ""; position: absolute; left: 5px; right: 5px; top: 50%; height: 2px; margin-top: -1px; background: var(--text); border-radius: 1px; }
 .chan.focus .fthumb { border-color: var(--glow); box-shadow: 0 0 10px rgba(var(--glow-rgb), .6); }
 .chan.off .ffill { background: #3a3057; box-shadow: none; }
@@ -1705,9 +1707,10 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     el.addEventListener('pointerdown', e => {
       const now = performance.now();
       // Double tap resets to default, but only for two clean taps (no dragging in between).
-      if (o.def !== undefined && now - lastTap < 350) { lastTap = 0; drag = false; set(o.def); o.onInput(v); if (o.onGrab) o.onGrab(); e.preventDefault(); return; }
+      if (o.def !== undefined && now - lastTap < 350) { lastTap = 0; drag = false; set(o.def); o.onInput(v); if (o.onGrab) o.onGrab(); el.focus({ preventScroll: true }); e.preventDefault(); return; }
       drag = true; moved = false; downY = e.clientY;
       el.setPointerCapture(e.pointerId); if (o.onGrab) o.onGrab();
+      el.focus({ preventScroll: true });   // a pressed fader takes the arrow keys
       const c = thumbCentreY();
       if (Math.abs(e.clientY - c) <= THUMB / 2 + 4) grabOff = e.clientY - c;   // on the thumb: hold it where it is
       else { grabOff = 0; fromPointer(e); }                                    // on the track: go to that spot
@@ -1722,9 +1725,18 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('keydown', e => {
-      const step = (o.max - o.min) / 40;
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { set(v + step); o.onInput(v); e.preventDefault(); }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { set(v - step); o.onInput(v); e.preventDefault(); }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Arrow keys move the fader you pressed: Up/Down (or Right/Left) a step, Shift for a fine step, Page Up/Down for a big one.
+      const step = (o.max - o.min) / (e.shiftKey ? 300 : 60);
+      let d = 0;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') d = step;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') d = -step;
+      else if (e.key === 'PageUp') d = (o.max - o.min) / 10;
+      else if (e.key === 'PageDown') d = -(o.max - o.min) / 10;
+      else return;
+      e.preventDefault(); e.stopPropagation();
+      const n = Math.min(o.max, Math.max(o.min, v + d));
+      if (n !== v) { set(n); o.onInput(v); }
     });
     set(o.value);
     return { set };
@@ -2132,8 +2144,9 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     const tg = e.target, tag = tg && tg.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tg && tg.isContentEditable)) return;
+    if (tg && tg.closest && tg.closest('.fader')) return;   // a pressed fader keeps its own arrow keys
     if (menuEl.classList.contains('open') || !songs.length) return;
-    e.preventDefault(); e.stopPropagation();   // with a set list, the arrows always change song (even if a fader or knob has focus)
+    e.preventDefault(); e.stopPropagation();   // with a set list, the arrows change song (except while a fader is the one pressed)
     stepSong(e.key === 'ArrowDown' ? 1 : -1);
   }, true);
   $('perf-prev').addEventListener('click', () => stepSong(-1));
