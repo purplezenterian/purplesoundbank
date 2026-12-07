@@ -6,7 +6,7 @@ PSBBridgeEditor::PSBBridgeEditor (PSBBridgeProcessor& p) : AudioProcessorEditor 
     // The real Purple SoundBank lives in this window. Members sign in here and play exactly as on the website.
     setResizable (true, true);
     setResizeLimits (480, 300, 3000, 2000);
-    setSize (1180, 760);
+    setSize (880, 566);   // opens at about 75% so it does not cover the screen; the size buttons in the page change it
     setWantsKeyboardFocus (true);
     web = std::make_unique<juce::WebBrowserComponent> (juce::WebBrowserComponent::Options{}
             .withNativeIntegrationEnabled()

@@ -2940,7 +2940,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
       if(p===null){ document.body.style.zoom=''; setTimeout(fit,50); } else document.body.style.zoom=p/100;
       document.body.style.setProperty('--bz', p===null ? 1 : p/100);
       // Inside the plugin, ask the plugin to resize its own window to match (needs the updated plugin; older ones just ignore it).
-      try{ var J=window.__JUCE__&&window.__JUCE__.backend || window.parent.__JUCE__&&window.parent.__JUCE__.backend; if(J&&inPlugin) J.emitEvent('psb',{k:'zoom',d:String(p===null?100:p)}); }catch(e){}
+      try{ var J=window.__JUCE__&&window.__JUCE__.backend || window.parent.__JUCE__&&window.parent.__JUCE__.backend; if(J&&inPlugin&&p!==null) J.emitEvent('psb',{k:'zoom',d:String(p)}); }catch(e){}
       paintZ();
     }
     var lab=[['auto','Fit']].concat(steps.map(function(s){return [String(s),s+'%'];}));
