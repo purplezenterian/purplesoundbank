@@ -2061,6 +2061,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     songApply(s.data);
     renderPerf();
   }
+  window.__psbRecallCurrent = function () { if (curSong && songs.some(x => x.id === curSong)) { recallSong(curSong); return true; } return false; };
   window.__psbPickSong = function (re) { const s = songs.find(x => re.test(String(x.name).trim())); if (!s) return false; if (s.id !== curSong) recallSong(s.id); return true; };
   function stepSong(d) {
     const list = inFolder(curFolder() || openFolder || USR);   // Prev / Next stay inside the current folder
@@ -2949,7 +2950,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
 /* Auto-update: the website checks for a newer version every 15 s and reloads itself
    when nothing is being played. Settings are saved, so nothing is lost. */
 (() => {
-  const BUILD = '1796668253';
+  const BUILD = '1796668981';
   if (!/^https?:$/.test(location.protocol)) return;
   async function check() {
     try {
