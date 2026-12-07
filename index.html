@@ -1619,7 +1619,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
   $('mode-eq').addEventListener('click', () => setMode(mode === 'eq' ? 'aux' : 'eq'));
   $('mode-fx').addEventListener('click', () => setMode(mode === 'fx' ? 'aux' : 'fx'));
   $('mode-lib').addEventListener('click', () => setMode(mode === 'lib' ? 'aux' : 'lib'));
-  const LIBCATS = ['Piano', 'Electric Piano', 'Keys', 'Organ', 'Pad', 'Synth', 'Strings', 'Brass', 'Bass', 'Lead', 'Guitar', 'FX'];
+  const LIBCATS = ['Piano', 'Electric Piano', 'Keys', 'Bells', 'Organ', 'Pad', 'Synth', 'Strings', 'Brass', 'Bass', 'Lead', 'Guitar', 'FX'];
   let libCat = 'All';
   function renderLib() {
     const cats = $('lib-cats'), list = $('lib-list'), q = $('lib-search').value.trim().toLowerCase();
