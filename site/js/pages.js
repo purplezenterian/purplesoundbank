@@ -29,7 +29,7 @@
     return [q('What do I need?', 'A computer, tablet or phone with a modern browser. Chrome, Edge and Opera work with USB and Bluetooth MIDI keyboards. Safari and iPhone/iPad browsers play the on-screen keys and sounds, but they do not support MIDI keyboards.'),
       q('How does the free month work?', 'You add a card when you start, and you are not charged for 30 days. Cancel before day 30 from your account page and you pay nothing. After that it is ' + C.price + ' a month. The free month is once per person.'),
       q('Can I use it on my phone and my laptop?', 'Yes, you can sign in on up to 3 devices, but an account can only be used on one device at a time. Opening it on a second device signs the first one out, so you will never be cut off by accident while playing: you always choose to take over.'),
-      q('Does it work offline?', 'You need a connection to sign in and load the instrument. Once it has loaded, the sounds are already in your browser while the page stays open.'),
+      q('Does it work offline?', 'Paying members can use it with no signal. Open the instrument and play the sounds you want once while online, and they are saved on that device. You then get an offline pass that lasts 14 days and renews every time you open it online. The free month needs a connection.'),
       q('How do I cancel?', 'Account > Manage billing. You keep access until the end of the period you have paid for.'),
       q('Is the community moderated?', 'Yes. Members can report anything, admins review reports, and you can block anyone. Be kind and keep it about the music.')];
   }

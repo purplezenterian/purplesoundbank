@@ -203,7 +203,7 @@
       for (let i = 0; i < 12; i++) { try { const sb = await api.getSubscription(); if (sb && sb.status === 'active') break; } catch (e) {} await new Promise(r => setTimeout(r, 1500)); }
     }
     let url = null, src = null, srcdoc = null, blobUrl = null;
-    if (A.offlinePlay) {                       // no signal: use the saved copy (Ambassadors, 14 day pass)
+    if (A.offlinePlay) {                       // no signal: use the saved copy (paying members and Ambassadors, 14 day pass)
       srcdoc = await A.offline.load(); if (!srcdoc) { A.render(h('div', { class: 'card narrow center' }, h('h2', null, 'Not saved on this device'), h('p', { class: 'muted' }, 'Open the instrument once while online and it will be ready for next time.'))); return; }
     } else { url = await api.instrumentUrl(); src = url; }
     if (!A.offlinePlay && C.mode !== 'mock') {
