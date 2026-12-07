@@ -14,6 +14,7 @@ public:
     void resized() override;
 #if PSB_EMBED
     void emit (const juce::String& json);
+    void sendScale();
 #endif
 private:
 #if PSB_EMBED

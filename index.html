@@ -2573,6 +2573,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
           try { ws.send(JSON.stringify({ t: 'base', base: B.base, now: ctx.currentTime })); } catch (e) {}
         }
         else if (m.t === 'transport') { B.transport = m; B.onChange(); }
+        else if (m.t === 'zoom' && m.z > 0.2 && window.__psbSetScale) { window.__psbSetScale(m.z); }
         else if (m.t === 'have') { NAT.have = new Set(m.ids || []); }
         else if (m.t === 'hello') {
           B.info = m; B.v2 = (m.v | 0) >= 2; B.onChange();
@@ -2926,7 +2927,9 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
   /* Size control: pick how big the instrument is (50%, 70% ...). Shown in the plugin and on the private page, never on the website hub. */
   var inPlugin=false; try{ inPlugin=!!(window.parent && window.parent!==window && window.parent.__psbPlugin); }catch(e){}
   var standalone=(window.parent===window);
-  if(inPlugin||standalone){
+  window.__psbSetScale=function(z){ window.__psbZoom=z; document.body.style.zoom=z; };
+  if(inPlugin){ try{ var J0=window.__JUCE__&&window.__JUCE__.backend || window.parent.__JUCE__&&window.parent.__JUCE__.backend; if(J0) J0.emitEvent('psb',{k:'zoomq',d:''}); }catch(e){} }
+  if(standalone){
     var KEY='psb.zoom', steps=[50,70,85,100,125,150], cur=null;
     try{ var sv=parseFloat(localStorage.getItem(KEY)); if(sv>=40&&sv<=200) cur=sv; }catch(e){}
     var bar=document.createElement('div'); bar.id='zoombar'; bar.setAttribute('role','group'); bar.setAttribute('aria-label','Size');
@@ -2940,7 +2943,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
       if(p===null){ document.body.style.zoom=''; setTimeout(fit,50); } else document.body.style.zoom=p/100;
       document.body.style.setProperty('--bz', p===null ? 1 : p/100);
       // Inside the plugin, ask the plugin to resize its own window to match (needs the updated plugin; older ones just ignore it).
-      try{ var J=window.__JUCE__&&window.__JUCE__.backend || window.parent.__JUCE__&&window.parent.__JUCE__.backend; if(J&&inPlugin&&p!==null) J.emitEvent('psb',{k:'zoom',d:String(p)}); }catch(e){}
+      try{ var J=window.__JUCE__&&window.__JUCE__.backend || window.parent.__JUCE__&&window.parent.__JUCE__.backend;  }catch(e){}
       paintZ();
     }
     var lab=[['auto','Fit']].concat(steps.map(function(s){return [String(s),s+'%'];}));

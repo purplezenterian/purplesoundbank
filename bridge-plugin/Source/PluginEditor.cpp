@@ -5,8 +5,9 @@ PSBBridgeEditor::PSBBridgeEditor (PSBBridgeProcessor& p) : AudioProcessorEditor 
 #if PSB_EMBED
     // The real Purple SoundBank lives in this window. Members sign in here and play exactly as on the website.
     setResizable (true, true);
-    setResizeLimits (480, 300, 3000, 2000);
-    setSize (880, 566);   // opens at about 75% so it does not cover the screen; the size buttons in the page change it
+    setResizeLimits (354, 282, 3000, 2400);
+    getConstrainer()->setFixedAspectRatio (1180.0 / 940.0);   // drag any corner and the whole instrument scales with it, like other plugins
+    setSize (885, 705);   // opens at 75% of the full 1180 x 940 design so it does not cover the screen
     setWantsKeyboardFocus (true);
     web = std::make_unique<juce::WebBrowserComponent> (juce::WebBrowserComponent::Options{}
             .withNativeIntegrationEnabled()
@@ -35,8 +36,17 @@ void PSBBridgeEditor::resized()
 {
 #if PSB_EMBED
     if (web) web->setBounds (getLocalBounds());
+    sendScale();
 #endif
 }
+
+#if PSB_EMBED
+void PSBBridgeEditor::sendScale()
+{
+    // 1180 wide is 100%. The page zooms its whole layout to match the window.
+    if (web && getWidth() > 0) emit ("{\"t\":\"zoom\",\"z\":" + juce::String ((double) getWidth() / 1180.0, 4) + "}");
+}
+#endif
 
 #if PSB_EMBED
 void PSBBridgeEditor::timerCallback()
@@ -67,12 +77,7 @@ void PSBBridgeEditor::onPage (const juce::var& v)
     {
         const auto k = o->getProperty ("k").toString();
         const auto d = o->getProperty ("d").toString();
-        if (k == "zoom")
-        {
-            // The page asks for a size: 100% is the normal 1180 x 760 window, 50% is half of that, and so on.
-            const double z = juce::jlimit (30.0, 200.0, d.getDoubleValue()) / 100.0;
-            setSize (juce::roundToInt (1180.0 * z), juce::roundToInt (760.0 * z));
-        }
+        if (k == "zoomq") sendScale();
         else if (k == "t") proc.pageText (d);
         else if (k == "snd") proc.nativeSound (o->getProperty ("id").toString(), (int) o->getProperty ("key"), d);
         else if (k == "sndEnd") proc.nativeSoundEnd (o->getProperty ("id").toString(), (int) o->getProperty ("n"));
