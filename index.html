@@ -275,6 +275,18 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
 .perf.editing .song .ed { display: flex; }
 .song .ed span { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: #cdb8ff; font-size: 12px; }
 .song .ed span.x { color: #ff8aa8; }
+.folder { box-sizing: border-box; display: flex; flex: none; width: 100%; align-items: center; gap: 8px; background: rgba(var(--glow-rgb), .12); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; min-height: 32px; color: #e5d4ff; font: 700 13px var(--font-display, inherit); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.folder .chev { color: #b79cff; min-width: 26px; font-size: 12px; }
+.folder .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder .ct { color: #5b4690; font-size: 11px; }
+.folder.open { border-color: var(--glow); box-shadow: 0 0 10px rgba(var(--glow-rgb), .35); }
+.folder.has-cur .nm::after { content: ' •'; color: var(--glow); }
+.folder .ed { display: none; gap: 3px; }
+.perf.editing .folder .ed { display: flex; }
+.folder .ed span { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: #cdb8ff; font-size: 12px; }
+.folder .ed span.x { color: #ff8aa8; }
+.folder.add { background: transparent; border-style: dashed; color: #8f78c8; justify-content: center; font-weight: 600; }
+.folder.open ~ .song { margin-left: 10px; width: calc(100% - 10px); }
 .perf-empty { color: #5b4690; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 10px 4px; line-height: 1.6; }
 .perf-bar { display: grid; grid-template-columns: 1fr 70px 1fr; gap: 6px; }
 .perf-bar .fbtn { height: 38px; min-width: 0; padding: 0; font-size: 12px; }
@@ -1986,10 +1998,32 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
   // They are never saved into the member's own list, so they disappear again if the plan ends.
   const PAIDSONGS = Array.isArray(window.PSB_PAIDSONGS) ? window.PSB_PAIDSONGS : [], LOCKEDSONGS = Array.isArray(window.PSB_LOCKEDSONGS) ? window.PSB_LOCKEDSONGS : [];
   const songFresh = s => { const t = Date.parse((s && s.added) || ''); return t > 0 && Date.now() < t + 7 * 864e5; };   // the "new" tag lasts 7 days
-  songs = songs.filter(x => !x.paid).concat(PAIDSONGS.map(x => Object.assign({}, x, { paid: true })));
+  // Folders: "Zenterian" holds the official set lists, "User" is yours, and you can add more (one per gig etc.).
+  const ZEN = 'zen', USR = 'user';
+  let folders = store.get('folders', null);
+  if (!Array.isArray(folders) || !folders.length) {   // first run with folders: the set lists already here go into Zenterian
+    folders = [{ id: ZEN, name: 'Zenterian' }, { id: USR, name: 'User' }];
+    songs.forEach(x => { if (!x.folder) x.folder = ZEN; });
+    store.set('folders', folders); store.set('songs', songs.filter(x => !x.paid));
+  }
+  if (!folders.some(f => f.id === ZEN)) folders.unshift({ id: ZEN, name: 'Zenterian' });
+  if (!folders.some(f => f.id === USR)) folders.splice(1, 0, { id: USR, name: 'User' });
+  const hasFolder = id => folders.some(f => f.id === id);
+  songs = songs.filter(x => !x.paid).concat(PAIDSONGS.map(x => Object.assign({}, x, { paid: true, folder: ZEN })));
+  songs.forEach(x => { if (!hasFolder(x.folder)) x.folder = USR; });
   let curSong = store.get('curSong', null);
+  let openFolder = store.get('openFolder', null); if (!hasFolder(openFolder)) openFolder = null;
   let perfMode = false, perfEdit = false;
   const saveSongs = () => { store.set('songs', songs.filter(x => !x.paid)); store.set('curSong', curSong); };
+  const saveFolders = () => { store.set('folders', folders); store.set('openFolder', openFolder); };
+  const inFolder = id => songs.filter(x => x.folder === id);
+  const curFolder = () => { const c = songs.find(x => x.id === curSong); return c ? c.folder : null; };
+  const saveTarget = () => openFolder || curFolder() || USR;   // new songs land in the open folder, else next to the current song
+  const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  // Reorder inside one folder, keeping every other song where it was.
+  function setFolderOrder(fid, list) {
+    let k = 0; songs = songs.map(x => x.folder === fid ? list[k++] : x);
+  }
   function songSnap() {
     const o = snap();
     o.order = order.slice(); o.off = [...off]; o.focus = focusCh ? focusCh.id : null;
@@ -2020,18 +2054,20 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     if (single) enforceSingle();
     saveOn(); applyBankOrder(); renderPads(); applyMix(); syncKnobs();
   }
-  window.__psbImportSong = function (s) { songs = songs.filter(x => x.id !== s.id); songs.push(s); curSong = s.id; saveSongs(); setPerf(true); renderPerf(); recallSong(s.id); setTimeout(function () { if (single) { enforceSingle(); saveOn(); renderPads(); applyMix(); syncKnobs(); } }, 150); };
+  window.__psbImportSong = function (s) { s.folder = saveTarget(); songs = songs.filter(x => x.id !== s.id); songs.push(s); curSong = s.id; saveSongs(); setPerf(true); renderPerf(); recallSong(s.id); setTimeout(function () { if (single) { enforceSingle(); saveOn(); renderPads(); applyMix(); syncKnobs(); } }, 150); };
   function recallSong(id) {
     const s = songs.find(x => x.id === id); if (!s) return;
     curSong = id; saveSongs();
     songApply(s.data);
     renderPerf();
   }
+  window.__psbPickSong = function (re) { const s = songs.find(x => re.test(String(x.name).trim())); if (!s) return false; if (s.id !== curSong) recallSong(s.id); return true; };
   function stepSong(d) {
-    if (!songs.length) return;
-    const i = songs.findIndex(x => x.id === curSong);
-    const n = i < 0 ? (d > 0 ? 0 : songs.length - 1) : Math.min(songs.length - 1, Math.max(0, i + d));   // stops at the ends, never wraps mid-show
-    if (n !== i) recallSong(songs[n].id);
+    const list = inFolder(curFolder() || openFolder || USR);   // Prev / Next stay inside the current folder
+    if (!list.length) return;
+    const i = list.findIndex(x => x.id === curSong);
+    const n = i < 0 ? (d > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, i + d));   // stops at the ends, never wraps mid-show
+    if (n !== i) recallSong(list[n].id);
   }
   // Hold a song and drag it to a new place in the set list (mouse: anywhere on the row; touch: the number).
   let songDragEnd = -1e9;
@@ -2040,7 +2076,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     if (e.pointerType === 'touch' && !e.target.closest('.no')) return;
     const list = $('perf-list');
     const g = { id: e.pointerId, i, y0: e.clientY, y: e.clientY, on: false, over: i, timer: 0, raf: 0 };
-    const rows = () => [...list.querySelectorAll('.song')];
+    const rows = () => [...list.querySelectorAll('.song:not(.locked)')];
     const mark = () => {
       const rs = rows(); let t = rs.length;
       for (let k = 0; k < rs.length; k++) { const r = rs[k].getBoundingClientRect(); if (g.y < r.top + r.height / 2) { t = k; break; } }
@@ -2066,7 +2102,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
         songDragEnd = performance.now();
         if (commit) {
           let to = g.over; if (to > g.i) to--;
-          if (to !== g.i) { const [m] = songs.splice(g.i, 1); songs.splice(to, 0, m); saveSongs(); renderPerf(); }
+          if (to !== g.i) { const fl = inFolder(openFolder); const [m] = fl.splice(g.i, 1); fl.splice(to, 0, m); setFolderOrder(openFolder, fl); saveSongs(); renderPerf(); }
         }
       }
       g.on = false;
@@ -2085,24 +2121,23 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     const sm = document.createElement('small'); sm.textContent = 'Set list';
     now.append(sm, document.createTextNode(cur ? cur.name : (songs.length ? 'Pick a song' : 'No songs yet')));
     const list = $('perf-list'); list.textContent = '';
-    if (!songs.length) {
-      const d = document.createElement('div'); d.className = 'perf-empty';
-      d.textContent = 'Build a patch, press Save as, and it lands here.';
-      list.appendChild(d);
-    }
-    songs.forEach((s, i) => {
+    const fname = cur && (folders.find(f => f.id === cur.folder) || {}).name;
+    if (fname) sm.textContent = 'Set list · ' + fname;
+    const songRow = (s, i, fl) => {
       const row = document.createElement('div'); row.className = 'song' + (s.id === curSong ? ' on' : '');
       row.setAttribute('role', 'button'); row.tabIndex = 0;
       const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.name;
       if (s.paid && songFresh(s)) { const nt = document.createElement('span'); nt.className = 'newtag'; nt.textContent = 'new'; nm.append(' ', nt); }
       const ed = document.createElement('span'); ed.className = 'ed';
-      const mk = (txt, cls, fn) => { const b = document.createElement('span'); b.textContent = txt; if (cls) b.className = cls; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); ed.appendChild(b); };
-      mk('▲', '', () => { if (i > 0) { [songs[i - 1], songs[i]] = [songs[i], songs[i - 1]]; saveSongs(); renderPerf(); } });
-      mk('▼', '', () => { if (i < songs.length - 1) { [songs[i + 1], songs[i]] = [songs[i], songs[i + 1]]; saveSongs(); renderPerf(); } });
+      const mk = (txt, cls, fn, tip) => { const b = document.createElement('span'); b.textContent = txt; if (cls) b.className = cls; if (tip) b.title = tip; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); ed.appendChild(b); };
+      const swap = j => { const f2 = fl.slice(); [f2[i], f2[j]] = [f2[j], f2[i]]; setFolderOrder(s.folder, f2); saveSongs(); renderPerf(); };
+      mk('▲', '', () => { if (i > 0) swap(i - 1); });
+      mk('▼', '', () => { if (i < fl.length - 1) swap(i + 1); });
+      if (!s.paid) mk('⇄', '', () => moveDialog(s), 'Move to another folder');
       if (!s.paid) mk('⧉', '', () => {
-        const copy = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: (s.name + ' copy').slice(0, 40), data: JSON.parse(JSON.stringify(s.data)) };
-        songs.splice(i + 1, 0, copy); saveSongs(); renderPerf();
+        const copy = { id: newId('s'), name: (s.name + ' copy').slice(0, 40), folder: s.folder, data: JSON.parse(JSON.stringify(s.data)) };
+        songs.splice(songs.indexOf(s) + 1, 0, copy); saveSongs(); renderPerf();
       });
       if (!s.paid) mk('✎', '', () => nameDialog('Rename song', s.name, [{ label: 'Rename', fn: v => { s.name = v; saveSongs(); renderPerf(); } }]));
       if (!s.paid) mk('✕', 'x', () => nameDialog('Delete “' + s.name + '”?', null, [{ label: 'Delete', cls: 'rm', fn: () => { songs = songs.filter(x => x !== s); if (curSong === s.id) curSong = null; saveSongs(); renderPerf(); } }]));
@@ -2110,19 +2145,57 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
       row.addEventListener('click', () => { if (performance.now() - songDragEnd < 400) return; recallSong(s.id); });
       row.addEventListener('pointerdown', e => beginSongDrag(e, row, i));
       row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); recallSong(s.id); } });
-      list.appendChild(row);
+      return row;
+    };
+    folders.forEach(f => {
+      const fl = inFolder(f.id), locked = f.id === ZEN ? LOCKEDSONGS : [], isOpen = openFolder === f.id;
+      const hd = document.createElement('div');
+      hd.className = 'folder' + (isOpen ? ' open' : '') + (f.id === curFolder() ? ' has-cur' : '');
+      hd.setAttribute('role', 'button'); hd.tabIndex = 0; hd.setAttribute('aria-expanded', String(isOpen));
+      const ic = document.createElement('span'); ic.className = 'chev'; ic.textContent = isOpen ? '▾' : '▸';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = f.name;
+      const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = fl.length + locked.length;
+      const ed = document.createElement('span'); ed.className = 'ed';
+      if (f.id !== ZEN) {
+        const mk = (txt, cls, fn) => { const b = document.createElement('span'); b.textContent = txt; if (cls) b.className = cls; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); ed.appendChild(b); };
+        mk('✎', '', () => nameDialog('Rename folder', f.name, [{ label: 'Rename', fn: v => { f.name = v; saveFolders(); renderPerf(); } }]));
+        if (f.id !== USR) mk('✕', 'x', () => nameDialog('Delete folder “' + f.name + '”?' + (fl.length ? ' Its songs move to User.' : ''), null, [{ label: 'Delete folder', cls: 'rm', fn: () => {
+          fl.forEach(x => { x.folder = USR; }); folders = folders.filter(x => x !== f); if (openFolder === f.id) openFolder = null; saveFolders(); saveSongs(); renderPerf();
+        } }]));
+      }
+      hd.append(ic, nm, ct, ed);
+      const toggle = () => { openFolder = isOpen ? null : f.id; saveFolders(); renderPerf(); };
+      hd.addEventListener('click', toggle);
+      hd.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      list.appendChild(hd);
+      if (!isOpen) return;
+      if (!fl.length && !locked.length) {
+        const d = document.createElement('div'); d.className = 'perf-empty';
+        d.textContent = 'Empty. Open this folder, build a patch, press Save as and it lands here.';
+        list.appendChild(d);
+      }
+      fl.forEach((s, i) => list.appendChild(songRow(s, i, fl)));
+      locked.forEach(s => {   // set lists that need a full plan: shown with a padlock; tapping asks the website to start the plan
+        const row = document.createElement('div'); row.className = 'song locked'; row.setAttribute('role', 'button'); row.tabIndex = 0;
+        const no = document.createElement('span'); no.className = 'no'; no.textContent = '🔒';
+        const nm2 = document.createElement('span'); nm2.className = 'nm'; nm2.textContent = s.name;
+        if (songFresh(s)) { const nt = document.createElement('span'); nt.className = 'newtag'; nt.textContent = 'new'; nm2.append(' ', nt); }
+        row.append(no, nm2);
+        const ask = () => { try { window.parent.postMessage({ psb: 'upgrade', sound: s.id }, '*'); } catch (e) {} };
+        row.addEventListener('click', ask); row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ask(); } });
+        list.appendChild(row);
+      });
     });
-    LOCKEDSONGS.forEach(s => {   // set lists that need a full plan: shown with a padlock; tapping asks the website to start the plan
-      const row = document.createElement('div'); row.className = 'song locked'; row.setAttribute('role', 'button'); row.tabIndex = 0;
-      const no = document.createElement('span'); no.className = 'no'; no.textContent = '\uD83D\uDD12';
-      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.name;
-      if (songFresh(s)) { const nt = document.createElement('span'); nt.className = 'newtag'; nt.textContent = 'new'; nm.append(' ', nt); }
-      row.append(no, nm);
-      const ask = () => { try { window.parent.postMessage({ psb: 'upgrade', sound: s.id }, '*'); } catch (e) {} };
-      row.addEventListener('click', ask); row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ask(); } });
-      list.appendChild(row);
-    });
-    const on = list.querySelector('.song.on'); if (on) list.scrollTop = Math.max(0, on.offsetTop - list.offsetTop);   // current song at the top, the next ones below it
+    const add = document.createElement('div'); add.className = 'folder add'; add.setAttribute('role', 'button'); add.tabIndex = 0;
+    add.textContent = '+ New folder';
+    const mkFolder = () => nameDialog('New folder', 'Gig ' + (folders.length - 1), [{ label: 'Create folder', fn: v => { const f = { id: newId('f'), name: v }; folders.push(f); openFolder = f.id; saveFolders(); renderPerf(); } }]);
+    add.addEventListener('click', mkFolder); add.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mkFolder(); } });
+    list.appendChild(add);
+    const on = list.querySelector('.song.on'), oh = list.querySelector('.folder.open');
+    if (oh) {   // keep the open folder's name in view; if the current song is further down, show it near the top
+      const top = oh.offsetTop - list.offsetTop;
+      list.scrollTop = on && on.offsetTop - oh.offsetTop > list.clientHeight - 40 ? Math.max(0, on.offsetTop - list.offsetTop - 36) : Math.max(0, top);
+    } else list.scrollTop = 0;
   }
   // A small dialog: optional name field plus one or more action buttons.
   function nameDialog(title, value, actions) {
@@ -2140,14 +2213,19 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     menuEl.textContent = ''; menuEl.appendChild(sheet); menuEl.classList.add('open');
     if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 30);
   }
+  function moveDialog(s) {
+    const acts = folders.filter(f => f.id !== s.folder).map(f => ({ label: 'Move to ' + f.name, fn: () => { s.folder = f.id; saveSongs(); renderPerf(); } }));
+    nameDialog('Move “' + s.name + '”', null, acts);
+  }
   function saveAs() {
     const cur = songs.find(x => x.id === curSong);
-    const acts = [{ label: 'Save as new song', fn: v => {
-      const s = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: v, data: songSnap() };
-      songs.push(s); curSong = s.id; saveSongs(); renderPerf(); flashSaved();
+    const tgt = saveTarget(), tname = (folders.find(f => f.id === tgt) || {}).name || 'User';
+    const acts = [{ label: 'Save as new song in ' + tname, fn: v => {
+      const s = { id: newId('s'), name: v, folder: tgt, data: songSnap() };
+      songs.push(s); curSong = s.id; openFolder = tgt; saveFolders(); saveSongs(); renderPerf(); flashSaved();
     } }];
     if (cur) acts.push({ label: 'Update “' + cur.name + '”', fn: () => { cur.data = songSnap(); saveSongs(); renderPerf(); flashSaved(); } });
-    nameDialog('Save as', 'Song ' + (songs.length + 1), acts);
+    nameDialog('Save as', 'Song ' + (inFolder(tgt).length + 1), acts);
   }
   function setPerf(on) {
     perfMode = on;
@@ -2871,7 +2949,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
 /* Auto-update: the website checks for a newer version every 15 s and reloads itself
    when nothing is being played. Settings are saved, so nothing is lost. */
 (() => {
-  const BUILD = '1794359983';
+  const BUILD = '1796668253';
   if (!/^https?:$/.test(location.protocol)) return;
   async function check() {
     try {
@@ -2902,6 +2980,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
     try{
       var pb=document.getElementById('m-perf'); if(!pb) return;
       if(!pb.classList.contains('on')) pb.click();
+      if(typeof window.__psbPickSong==='function'){ window.__psbPickSong(/^basic worship$/i); clearInterval(iv); done(); return; }
       var rows=[].slice.call(document.querySelectorAll('.song')), r=rows.filter(function(x){ var n=x.querySelector('.nm'); return n && /^\s*basic worship\s*$/i.test(n.textContent); })[0];
       if(r){ if(!r.classList.contains('on')) r.click(); clearInterval(iv); done(); }
     }catch(e){}
