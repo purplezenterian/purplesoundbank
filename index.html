@@ -1997,6 +1997,8 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
   // Paid-plan set lists: the member page carries them (window.PSB_PAIDSONGS); the free-month page only lists them with a padlock (window.PSB_LOCKEDSONGS).
   // They are never saved into the member's own list, so they disappear again if the plan ends.
   const PAIDSONGS = Array.isArray(window.PSB_PAIDSONGS) ? window.PSB_PAIDSONGS : [], LOCKEDSONGS = Array.isArray(window.PSB_LOCKEDSONGS) ? window.PSB_LOCKEDSONGS : [];
+  // Free set lists: posted for everybody, free month included (window.PSB_FREESONGS). Like the paid ones they are never saved into a member's own list.
+  const FREESONGS = Array.isArray(window.PSB_FREESONGS) ? window.PSB_FREESONGS : [];
   const songFresh = s => { const t = Date.parse((s && s.added) || ''); return t > 0 && Date.now() < t + 7 * 864e5; };   // the "new" tag lasts 7 days
   // Folders: "Zenterian" holds the official set lists, "User" is yours, and you can add more (one per gig etc.).
   const ZEN = 'zen', USR = 'user';
@@ -2009,7 +2011,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
   if (!folders.some(f => f.id === ZEN)) folders.unshift({ id: ZEN, name: 'Zenterian' });
   if (!folders.some(f => f.id === USR)) folders.splice(1, 0, { id: USR, name: 'User' });
   const hasFolder = id => folders.some(f => f.id === id);
-  songs = songs.filter(x => !x.paid).concat(PAIDSONGS.map(x => Object.assign({}, x, { paid: true, folder: ZEN })));
+  songs = songs.filter(x => !x.paid).concat(PAIDSONGS.concat(FREESONGS).map(x => Object.assign({}, x, { paid: true, folder: ZEN })));
   songs.forEach(x => { if (!hasFolder(x.folder)) x.folder = USR; });
   let curSong = store.get('curSong', null);
   let openFolder = store.get('openFolder', null); if (!hasFolder(openFolder)) openFolder = null;
