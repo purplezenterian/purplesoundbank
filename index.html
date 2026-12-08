@@ -2151,6 +2151,7 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1
       return row;
     };
     folders.forEach(f => {
+      if (f.id === USR && !inFolder(USR).length && openFolder !== USR) return;   // the default User folder only shows once it holds a song
       const fl = inFolder(f.id), locked = f.id === ZEN ? LOCKEDSONGS : [], isOpen = openFolder === f.id;
       const hd = document.createElement('div');
       hd.className = 'folder' + (isOpen ? ' open' : '') + (f.id === curFolder() ? ' has-cur' : '');
